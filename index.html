@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAT Math Tutor</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🧮 SAT Math Tutor</h1>
+            <div class="stats">
+                <span id="streak">🔥 0 day streak</span>
+                <span id="accuracy">📊 0% accuracy</span>
+            </div>
+        </header>
+
+        <nav class="tabs">
+            <button class="tab-btn active" data-tab="learn">Learn</button>
+            <button class="tab-btn" data-tab="quiz">Quiz</button>
+            <button class="tab-btn" data-tab="progress">Progress</button>
+        </nav>
+
+        <!-- LEARN TAB -->
+        <div id="learn-tab" class="tab-content active">
+            <div class="topic-selector">
+                <label>Topic:</label>
+                <select id="topic-select">
+                    <option value="">Choose a topic...</option>
+                    <option value="linear-equations">Linear Equations</option>
+                    <option value="systems">Systems of Equations</option>
+                    <option value="functions">Functions</option>
+                    <option value="quadratics">Quadratics</option>
+                    <option value="exponents">Exponents & Radicals</option>
+                    <option value="ratios">Ratios & Proportions</option>
+                    <option value="percents">Percentages</option>
+                    <option value="geometry">Geometry Basics</option>
+                    <option value="probability">Probability</option>
+                    <option value="stats">Statistics</option>
+                </select>
+            </div>
+
+            <div class="difficulty-badge" id="difficulty-badge">Select a topic</div>
+
+            <div class="chat-container">
+                <div id="chat-history"></div>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="user-input" placeholder="Ask a question or type 'explain' for a lesson...">
+                <button id="send-btn">Send</button>
+            </div>
+        </div>
+
+        <!-- QUIZ TAB -->
+        <div id="quiz-tab" class="tab-content">
+            <div class="quiz-setup">
+                <h2>Quiz Mode</h2>
+                <p>Test yourself on weak areas or specific topics</p>
+                <div class="quiz-options">
+                    <button class="quiz-btn" id="weak-areas-btn">📉 Focus on Weak Areas</button>
+                    <button class="quiz-btn" id="random-quiz-btn">🎲 Random Mixed</button>
+                    <select id="quiz-topic">
+                        <option value="">Or pick a topic...</option>
+                        <option value="linear-equations">Linear Equations</option>
+                        <option value="systems">Systems of Equations</option>
+                        <option value="functions">Functions</option>
+                        <option value="quadratics">Quadratics</option>
+                        <option value="exponents">Exponents & Radicals</option>
+                        <option value="ratios">Ratios & Proportions</option>
+                        <option value="percents">Percentages</option>
+                        <option value="geometry">Geometry Basics</option>
+                        <option value="probability">Probability</option>
+                        <option value="stats">Statistics</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="quiz-area" class="hidden">
+                <div class="quiz-progress">
+                    <span id="question-counter">Question 1 of 5</span>
+                    <div class="progress-bar"><div id="progress-fill"></div></div>
+                </div>
+                <div id="question-container"></div>
+                <div id="answer-feedback" class="hidden"></div>
+            </div>
+
+            <div id="quiz-results" class="hidden">
+                <h2>Quiz Complete!</h2>
+                <div id="results-summary"></div>
+                <button id="new-quiz-btn">New Quiz</button>
+            </div>
+        </div>
+
+        <!-- PROGRESS TAB -->
+        <div id="progress-tab" class="tab-content">
+            <h2>Your Progress</h2>
+            <div class="progress-grid">
+                <div class="progress-card">
+                    <h3>📚 Topics Started</h3>
+                    <div id="topics-started">0 / 10</div>
+                </div>
+                <div class="progress-card">
+                    <h3>✅ Questions Right</h3>
+                    <div id="questions-right">0</div>
+                </div>
+                <div class="progress-card">
+                    <h3>❌ Questions Wrong</h3>
+                    <div id="questions-wrong">0</div>
+                </div>
+                <div class="progress-card">
+                    <h3>🎯 Avg Accuracy</h3>
+                    <div id="avg-accuracy">0%</div>
+                </div>
+            </div>
+
+            <h3>📊 Strengths & Weaknesses</h3>
+            <div id="weakness-chart"></div>
+
+            <h3>💡 Recommended Focus</h3>
+            <div id="recommendations"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

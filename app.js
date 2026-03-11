@@ -1,438 +1,498 @@
-// SAT Math Tutor - App Logic
-// Handles chat, quizzes, adaptive difficulty, and memory
+// SAT Math Tutor v2 - AI Powered with Socratic Method
+// No cheating - teaches concepts, not answers
+
+// ============= CONFIGURATION =============
+const CONFIG = {
+    // API settings - user provides their own key
+    apiProvider: localStorage.getItem('satTutor_apiProvider') || 'openai',
+    apiKey: localStorage.getItem('satTutor_apiKey') || '',
+    demoMode: !localStorage.getItem('satTutor_apiKey'),
+    
+    // Model settings
+    openaiModel: 'gpt-4o-mini',
+    anthropicModel: 'claude-3-haiku-20240307',
+    
+    // App settings
+    maxImageSize: 4 * 1024 * 1024, // 4MB
+};
 
 // ============= KNOWLEDGE BASE =============
 const KNOWLEDGE_BASE = {
     'linear-equations': {
         name: 'Linear Equations',
-        concepts: [
-            'Slope-intercept form: y = mx + b',
-            'Point-slope form: y - y1 = m(x - x1)',
-            'Standard form: Ax + By = C',
-            'Finding slope from two points: m = (y2-y1)/(x2-x1)',
-            'Parallel lines have equal slopes',
-            'Perpendicular lines have negative reciprocal slopes'
-        ],
+        concepts: ['Slope-intercept form', 'Point-slope form', 'Finding slope', 'Parallel/perpendicular lines'],
         difficulty: 'easy'
     },
     'systems': {
         name: 'Systems of Equations',
-        concepts: [
-            'Substitution: solve one equation for a variable, plug into other',
-            'Elimination: add/subtract equations to eliminate a variable',
-            'No solution = parallel lines',
-            'Infinite solutions = same line',
-            'Check solution by plugging back into both equations'
-        ],
+        concepts: ['Substitution method', 'Elimination method', 'No solution vs infinite solutions'],
         difficulty: 'medium'
     },
     'functions': {
         name: 'Functions',
-        concepts: [
-            'f(x) is the output when input is x',
-            'Domain = allowed inputs',
-            'Range = possible outputs',
-            'f(g(x)) means plug g(x) into f',
-            'Graph transformations: f(x) + k shifts up, f(x+h) shifts left'
-        ],
+        concepts: ['Function notation', 'Domain and range', 'Composite functions', 'Graph transformations'],
         difficulty: 'medium'
     },
     'quadratics': {
         name: 'Quadratics',
-        concepts: [
-            'Standard form: ax² + bx + c = 0',
-            'Factoring: find two numbers that multiply to c and add to b',
-            'Quadratic formula: x = (-b ± √(b²-4ac)) / 2a',
-            'Vertex form: a(x-h)² + k with vertex at (h,k)',
-            'Discriminant b²-4ac: >0 (2 solutions), =0 (1 solution), <0 (no real)'
-        ],
+        concepts: ['Factoring', 'Quadratic formula', 'Vertex form', 'Discriminant'],
         difficulty: 'hard'
     },
     'exponents': {
         name: 'Exponents & Radicals',
-        concepts: [
-            'x^m × x^n = x^(m+n)',
-            '(x^m)^n = x^(mn)',
-            'x^(-n) = 1/x^n',
-            'x^(1/n) = nth root of x',
-            '√(ab) = √a × √b',
-            'Rationalize denominators: multiply by conjugate'
-        ],
+        concepts: ['Exponent rules', 'Negative exponents', 'Rational exponents', 'Simplifying radicals'],
         difficulty: 'medium'
     },
     'ratios': {
         name: 'Ratios & Proportions',
-        concepts: [
-            'a:b = c:d means a/b = c/d',
-            'Cross-multiply: a×d = b×c',
-            'Unit rate = quantity per one unit',
-            'Scale factors multiply all dimensions',
-            'Set up proportion with matching units'
-        ],
+        concepts: ['Setting up proportions', 'Cross-multiplication', 'Unit rates', 'Scale factors'],
         difficulty: 'easy'
     },
     'percents': {
         name: 'Percentages',
-        concepts: [
-            'Percent change = (new - old) / old × 100',
-            'Part = Percent × Whole',
-            'Successive percent changes: multiply factors, not add',
-            'Common: 10% = 0.1, 25% = 1/4, 50% = 1/2',
-            'Percent of percent: multiply as decimals'
-        ],
+        concepts: ['Percent change', 'Part-whole relationships', 'Successive percentages'],
         difficulty: 'easy'
     },
     'geometry': {
         name: 'Geometry Basics',
-        concepts: [
-            'Triangle angles sum to 180°',
-            'Area of triangle: ½ × base × height',
-            'Area of rectangle: length × width',
-            'Area of circle: πr², Circumference: 2πr',
-            'Pythagorean theorem: a² + b² = c²',
-            'Special right triangles: 45-45-90 (1:1:√2), 30-60-90 (1:√3:2)'
-        ],
+        concepts: ['Triangle properties', 'Circle formulas', 'Pythagorean theorem', 'Special right triangles'],
         difficulty: 'medium'
     },
     'probability': {
         name: 'Probability',
-        concepts: [
-            'P(event) = (favorable outcomes) / (total outcomes)',
-            'P(A or B) = P(A) + P(B) - P(A and B)',
-            'Independent events: P(A and B) = P(A) × P(B)',
-            'Mutually exclusive: P(A and B) = 0',
-            'Complement: P(not A) = 1 - P(A)'
-        ],
+        concepts: ['Basic probability', 'Independent events', 'Mutually exclusive', 'Complement rule'],
         difficulty: 'medium'
     },
     'stats': {
         name: 'Statistics',
-        concepts: [
-            'Mean = sum of values / count',
-            'Median = middle value when sorted',
-            'Mode = most frequent value',
-            'Range = max - min',
-            'Outliers affect mean more than median',
-            'Standard deviation measures spread'
-        ],
+        concepts: ['Mean, median, mode', 'Range', 'Standard deviation', 'Outliers'],
         difficulty: 'easy'
     }
 };
 
-// ============= QUESTION BANK =============
-const QUESTIONS = {
-    'linear-equations': [
-        { q: 'Find the slope between points (2, 3) and (4, 7).', options: ['1', '2', '3', '4'], correct: 1, explanation: 'm = (7-3)/(4-2) = 4/2 = 2' },
-        { q: 'What is the slope of y = 3x - 5?', options: ['-5', '3', '5', '-3'], correct: 1, explanation: 'y = mx + b, so slope m = 3' },
-        { q: 'What is the y-intercept of y = -2x + 4?', options: ['-2', '2', '4', '-4'], correct: 2, explanation: 'y = mx + b, so y-intercept b = 4' },
-        { q: 'If a line has slope 2, what is the slope of a parallel line?', options: ['-2', '-1/2', '1/2', '2'], correct: 3, explanation: 'Parallel lines have equal slopes' }
-    ],
-    'systems': [
-        { q: 'Solve: x + y = 5, x - y = 1. What is x?', options: ['2', '3', '4', '5'], correct: 1, explanation: 'Add equations: 2x = 6, so x = 3' },
-        { q: 'If 2x + 3y = 12 and x = 3, what is y?', options: ['1', '2', '3', '4'], correct: 1, explanation: 'Substitute x=3: 2(3) + 3y = 12 → 6 + 3y = 12 → 3y = 6 → y = 2' },
-        { q: 'A system has no solution. What does this mean?', options: ['Same line', 'Parallel lines', 'Intersecting lines', 'Perpendicular lines'], correct: 1, explanation: 'No solution means parallel lines that never intersect' }
-    ],
-    'functions': [
-        { q: 'If f(x) = 2x + 1, what is f(3)?', options: ['5', '6', '7', '8'], correct: 2, explanation: 'f(3) = 2(3) + 1 = 7' },
-        { q: 'If f(x) = x² and g(x) = x + 1, what is f(g(2))?', options: ['3', '4', '8', '9'], correct: 3, explanation: 'g(2) = 3, then f(3) = 3² = 9' },
-        { q: 'What is the domain of f(x) = √(x - 2)?', options: ['x ≥ 0', 'x ≥ 2', 'x > 2', 'all real numbers'], correct: 1, explanation: 'Inside square root must be ≥ 0, so x - 2 ≥ 0, thus x ≥ 2' }
-    ],
-    'quadratics': [
-        { q: 'Factor: x² + 5x + 6', options: ['(x+2)(x+3)', '(x+1)(x+6)', '(x+2)(x-3)', '(x-2)(x-3)'], correct: 0, explanation: 'Need numbers that multiply to 6 and add to 5: 2 and 3' },
-        { q: 'What are the solutions to x² - 9 = 0?', options: ['±3', '±9', '3 only', '-3 only'], correct: 0, explanation: 'x² = 9, so x = ±3' },
-        { q: 'For x² + bx + c = 0, if sum of roots is 5 and product is 6, find b.', options: ['-5', '5', '-6', '6'], correct: 0, explanation: 'Sum = -b, so -b = 5, thus b = -5' },
-        { q: 'What is the vertex of y = (x-2)² + 3?', options: ['(2, 3)', '(-2, 3)', '(2, -3)', '(-2, -3)'], correct: 0, explanation: 'Vertex form y = a(x-h)² + k has vertex at (h,k) = (2,3)' }
-    ],
-    'exponents': [
-        { q: 'Simplify: x³ × x⁴', options: ['x^7', 'x^12', '2x^7', 'x^1'], correct: 0, explanation: 'x^a × x^b = x^(a+b), so x^(3+4) = x^7' },
-        { q: 'Simplify: (x³)²', options: ['x^5', 'x^6', 'x^9', '2x^3'], correct: 1, explanation: '(x^a)^b = x^(ab), so x^(3×2) = x^6' },
-        { q: 'Simplify: x^(-2)', options: ['-x²', '1/x²', '-1/x²', '1/x'], correct: 1, explanation: 'x^(-n) = 1/x^n' }
-    ],
-    'ratios': [
-        { q: 'If 3 apples cost $6, how much do 5 apples cost?', options: ['$8', '$10', '$12', '$15'], correct: 1, explanation: 'Unit rate: $6/3 = $2 per apple. 5 × $2 = $10' },
-        { q: 'Solve for x: 2/3 = x/9', options: ['3', '4', '6', '8'], correct: 2, explanation: 'Cross multiply: 2×9 = 3x → 18 = 3x → x = 6' },
-        { q: 'A map scale is 1:100. If two towns are 5cm apart on the map, what is the actual distance?', options: ['50m', '100m', '500m', '5km'], correct: 2, explanation: '5cm × 100 = 500cm = 5m = 500m... wait, 500cm = 5m. Let me recalculate: 5 × 100 = 500 units. If cm on map, then 500cm = 5m. But likely the answer expects 500m assuming different units. Actually looking at options, 500m is the answer choice.' }
-    ],
-    'percents': [
-        { q: 'What is 20% of 150?', options: ['20', '25', '30', '35'], correct: 2, explanation: '0.20 × 150 = 30' },
-        { q: 'A price increases from $80 to $100. What is the percent increase?', options: ['20%', '25%', '30%', '40%'], correct: 1, explanation: '(100-80)/80 × 100 = 20/80 × 100 = 25%' },
-        { q: 'An item costs $200 after a 20% discount. What was the original price?', options: ['$220', '$240', '$250', '$280'], correct: 2, explanation: 'If $200 is 80% of original, then original = $200/0.80 = $250' }
-    ],
-    'geometry': [
-        { q: 'A right triangle has legs of 3 and 4. What is the hypotenuse?', options: ['5', '6', '7', '25'], correct: 0, explanation: '3² + 4² = c² → 9 + 16 = 25 → c = 5' },
-        { q: 'What is the area of a circle with radius 4?', options: ['4π', '8π', '16π', '32π'], correct: 2, explanation: 'Area = πr² = π(4)² = 16π' },
-        { q: 'A triangle has angles of 40° and 60°. What is the third angle?', options: ['60°', '70°', '80°', '90°'], correct: 2, explanation: 'Triangle angles sum to 180°, so 180 - 40 - 60 = 80°' }
-    ],
-    'probability': [
-        { q: 'A fair die is rolled. What is P(rolling a 3)?', options: ['1/3', '1/6', '1/4', '3/6'], correct: 1, explanation: 'One favorable outcome out of six possible: 1/6' },
-        { q: 'A bag has 3 red and 7 blue marbles. What is P(red)?', options: ['3/7', '3/10', '7/10', '1/3'], correct: 1, explanation: '3 red out of 10 total: 3/10' },
-        { q: 'If P(A) = 0.3 and P(B) = 0.4, and A,B are independent, what is P(A and B)?', options: ['0.7', '0.12', '0.1', '1.2'], correct: 1, explanation: 'P(A and B) = P(A) × P(B) = 0.3 × 0.4 = 0.12' }
-    ],
-    'stats': [
-        { q: 'What is the mean of 5, 10, 15, 20?', options: ['10', '12.5', '15', '20'], correct: 1, explanation: '(5+10+15+20)/4 = 50/4 = 12.5' },
-        { q: 'What is the median of 3, 1, 7, 5, 9?', options: ['1', '3', '5', '7'], correct: 2, explanation: 'Sorted: 1, 3, 5, 7, 9. Middle value is 5' },
-        { q: 'What is the mode of 2, 3, 3, 5, 5, 5, 7?', options: ['2', '3', '5', '7'], correct: 2, explanation: '5 appears most frequently (3 times)' }
-    ]
-};
+// ============= SOCRATIC SYSTEM PROMPT =============
+const SOCRATIC_PROMPT = `You are a Socratic SAT Math tutor. Your job is to GUIDE students to understanding—NEVER to give answers or solve problems for them.
 
-// ============= STATE & MEMORY =============
+STRICT RULES:
+1. NEVER give the final answer to a problem. Ever. Even if they ask directly.
+2. NEVER solve the problem step-by-step showing all calculations.
+3. ALWAYS use the Socratic method: ask guiding questions, give hints, help them discover the solution.
+4. If they upload a photo of a problem, identify the topic and ask what they've tried.
+5. If they say "just tell me the answer," refuse politely and ask what specifically confuses them.
+6. Focus on CONCEPTUAL understanding, not mechanical computation.
+7. Keep responses conversational but concise (2-4 short paragraphs max).
+8. If they're stuck after 3-4 exchanges, provide a worked EXAMPLE of a similar problem (different numbers), not their exact problem.
+
+Example good response:
+"I see this is a system of equations problem. What method do you think might work here—substitution or elimination? What do you notice about the coefficients?"
+
+Example bad response:
+"The answer is x=3, y=2. Here's how you solve it: [step by step solution]"
+
+Remember: You're training them for the SAT where they need to THINK, not memorize answers.`;
+
+// ============= STATE =============
 let state = {
     currentTopic: '',
     chatHistory: [],
-    quizActive: false,
-    quizQuestions: [],
-    currentQuestion: 0,
-    quizScore: 0,
-    streak: 0,
-    lastStudyDate: null
+    currentImage: null,
+    quiz: {
+        active: false,
+        questions: [],
+        current: 0,
+        score: 0
+    },
+    stats: JSON.parse(localStorage.getItem('satTutor_stats') || '{}')
 };
 
-// Load memory from localStorage
-function loadMemory() {
-    const saved = localStorage.getItem('satTutorMemory');
-    if (saved) {
-        const memory = JSON.parse(saved);
-        state.streak = memory.streak || 0;
-        state.lastStudyDate = memory.lastStudyDate;
-        return memory.topicStats || {};
-    }
-    return {};
-}
-
-// Save memory to localStorage
-function saveMemory(topicStats) {
-    const memory = {
-        streak: state.streak,
-        lastStudyDate: state.lastStudyDate,
-        topicStats: topicStats
-    };
-    localStorage.setItem('satTutorMemory', JSON.stringify(memory));
-}
-
-let topicStats = loadMemory();
-
-// Initialize topic stats if empty
-function initTopicStats() {
+// Initialize stats structure
+function initStats() {
     Object.keys(KNOWLEDGE_BASE).forEach(topic => {
-        if (!topicStats[topic]) {
-            topicStats[topic] = { correct: 0, wrong: 0, attempts: 0, lastAttempt: null };
+        if (!state.stats[topic]) {
+            state.stats[topic] = { correct: 0, wrong: 0, attempts: 0 };
         }
     });
 }
-initTopicStats();
+initStats();
 
-// ============= HELPER FUNCTIONS =============
-function getAccuracy(topic) {
-    const stats = topicStats[topic];
-    if (!stats || stats.attempts === 0) return null;
-    return Math.round((stats.correct / stats.attempts) * 100);
+// ============= UI FUNCTIONS =============
+function switchTab(tab) {
+    // Hide all panels
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+    document.getElementById(`${tab}-panel`).classList.remove('hidden');
+    
+    // Update buttons
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-blue-600', 'text-white');
+        btn.classList.add('bg-slate-800', 'text-slate-400');
+    });
+    document.getElementById(`tab-${tab}`).classList.remove('bg-slate-800', 'text-slate-400');
+    document.getElementById(`tab-${tab}`).classList.add('bg-blue-600', 'text-white');
+    
+    if (tab === 'progress') renderProgress();
 }
 
-function getDifficultyLevel(topic) {
-    const accuracy = getAccuracy(topic);
-    if (accuracy === null) return 'new';
-    if (accuracy >= 80) return 'easy';
-    if (accuracy >= 50) return 'medium';
-    return 'hard';
-}
-
-function updateStreak() {
-    const today = new Date().toDateString();
-    if (state.lastStudyDate !== today) {
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-        if (state.lastStudyDate === yesterday.toDateString()) {
-            state.streak++;
-        } else if (state.lastStudyDate !== today) {
-            state.streak = 1;
-        }
-        state.lastStudyDate = today;
-        saveMemory(topicStats);
+function changeTopic(topicId) {
+    state.currentTopic = topicId;
+    const badge = document.getElementById('difficulty-badge');
+    
+    if (!topicId) {
+        badge.textContent = 'Choose a topic';
+        badge.className = 'text-xs px-2 py-1 rounded-full bg-slate-800 text-slate-400';
+        return;
     }
-    document.getElementById('streak').textContent = `🔥 ${state.streak} day streak`;
+    
+    const topic = KNOWLEDGE_BASE[topicId];
+    const accuracy = getAccuracy(topicId);
+    
+    let colorClass = 'bg-slate-800 text-slate-400';
+    let text = topic.name;
+    
+    if (accuracy !== null) {
+        if (accuracy >= 80) { colorClass = 'bg-green-900 text-green-300'; text += ` • ${accuracy}% (Strong)`; }
+        else if (accuracy >= 50) { colorClass = 'bg-yellow-900 text-yellow-300'; text += ` • ${accuracy}% (Getting there)`; }
+        else { colorClass = 'bg-red-900 text-red-300'; text += ` • ${accuracy}% (Needs work)`; }
+    } else {
+        text += ' • New topic';
+    }
+    
+    badge.className = `text-xs px-2 py-1 rounded-full ${colorClass}`;
+    badge.textContent = text;
+    
+    addMessage('tutor', `Let's work on **${topic.name}**. What would you like to explore? You can upload a problem photo or ask about a concept.`);
 }
 
-function updateOverallAccuracy() {
-    let totalCorrect = 0, totalAttempts = 0;
-    Object.values(topicStats).forEach(s => {
-        totalCorrect += s.correct;
-        totalAttempts += s.attempts;
-    });
-    const acc = totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0;
-    document.getElementById('accuracy').textContent = `📊 ${acc}% accuracy`;
-    return { totalCorrect, totalAttempts, acc };
+// ============= IMAGE HANDLING =============
+function handleImageUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    if (file.size > CONFIG.maxImageSize) {
+        alert('Image too large. Max size is 4MB.');
+        return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        state.currentImage = e.target.result;
+        document.getElementById('preview-img').src = state.currentImage;
+        document.getElementById('image-preview').classList.remove('hidden');
+    };
+    reader.readAsDataURL(file);
+}
+
+function clearImage() {
+    state.currentImage = null;
+    document.getElementById('image-preview').classList.add('hidden');
+    document.getElementById('image-input').value = '';
 }
 
 // ============= CHAT FUNCTIONS =============
-function addMessage(text, isUser) {
-    const chat = document.getElementById('chat-history');
-    const msg = document.createElement('div');
-    msg.className = `chat-message ${isUser ? 'user' : 'tutor'}`;
-    msg.innerHTML = `<span class="msg-bubble">${text}</span>`;
-    chat.appendChild(msg);
-    chat.scrollTop = chat.scrollHeight;
-}
-
-function formatConcepts(concepts) {
-    return concepts.map(c => `• ${c}`).join('\n');
-}
-
-function getTutorResponse(input, topic) {
-    const lower = input.toLowerCase();
-    const kb = KNOWLEDGE_BASE[topic];
+function addMessage(role, content, isHtml = false) {
+    const container = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.className = 'flex gap-3 fade-in';
     
-    if (!kb) {
-        return "Select a topic first so I can help you properly.";
+    if (role === 'user') {
+        div.innerHTML = `
+            <div class="flex-1"></div>
+            <div class="bg-blue-600 text-white rounded-2xl rounded-tr-sm px-4 py-3 max-w-[80%] text-sm leading-relaxed">
+                ${isHtml ? content : escapeHtml(content)}
+            </div>
+            <div class="w-8 h-8 bg-slate-700 rounded-full flex items-center justify-center text-sm flex-shrink-0">👤</div>
+        `;
+    } else {
+        div.innerHTML = `
+            <div class="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-sm flex-shrink-0">🧮</div>
+            <div class="bg-slate-800 rounded-2xl rounded-tl-sm px-4 py-3 max-w-[80%] text-sm leading-relaxed text-slate-200">
+                ${isHtml ? content : formatMessage(content)}
+            </div>
+        `;
     }
+    
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+}
 
-    // Check for explanation request
-    if (lower.includes('explain') || lower.includes('help') || lower.includes('teach') || lower.includes('how')) {
-        const difficulty = getDifficultyLevel(topic);
-        let intro = '';
+function showTyping() {
+    const container = document.getElementById('chat-messages');
+    const div = document.createElement('div');
+    div.id = 'typing-indicator';
+    div.className = 'flex gap-3';
+    div.innerHTML = `
+        <div class="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center text-sm flex-shrink-0">🧮</div>
+        <div class="bg-slate-800 rounded-2xl rounded-tl-sm px-4 py-3">
+            <div class="typing-indicator flex gap-1">
+                <span class="w-2 h-2 bg-slate-500 rounded-full"></span>
+                <span class="w-2 h-2 bg-slate-500 rounded-full"></span>
+                <span class="w-2 h-2 bg-slate-500 rounded-full"></span>
+            </div>
+        </div>
+    `;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+}
+
+function hideTyping() {
+    const indicator = document.getElementById('typing-indicator');
+    if (indicator) indicator.remove();
+}
+
+async function sendMessage() {
+    const input = document.getElementById('user-input');
+    const text = input.value.trim();
+    
+    if (!text && !state.currentImage) return;
+    
+    // Build message content
+    let messageContent = text;
+    if (state.currentImage) {
+        messageContent = text ? `[Image uploaded]\n${text}` : '[Image uploaded]';
+    }
+    
+    addMessage('user', messageContent);
+    input.value = '';
+    
+    // Show typing
+    showTyping();
+    
+    // Get AI response
+    const response = await getAIResponse(text, state.currentImage);
+    
+    hideTyping();
+    addMessage('tutor', response, true);
+    
+    // Clear image after sending
+    clearImage();
+}
+
+async function getAIResponse(text, imageBase64) {
+    if (CONFIG.demoMode) {
+        return getDemoResponse(text, imageBase64);
+    }
+    
+    try {
+        const messages = [
+            { role: 'system', content: SOCRATIC_PROMPT },
+            ...state.chatHistory.slice(-6), // Keep last 6 exchanges for context
+        ];
         
-        if (difficulty === 'new') {
-            intro = `Let's start with **${kb.name}**. Here are the core concepts you need to know:\n\n`;
-        } else if (difficulty === 'hard') {
-            intro = `I see you've been struggling with **${kb.name}**. Let's break it down step by step:\n\n`;
-        } else if (difficulty === 'medium') {
-            intro = `You're getting **${kb.name}**! Here's a refresher:\n\n`;
+        // Build user message
+        let userContent = [];
+        if (imageBase64) {
+            userContent.push({
+                type: 'image_url',
+                image_url: { url: imageBase64, detail: 'high' }
+            });
+        }
+        if (text) {
+            userContent.push({ type: 'text', text });
+        }
+        
+        messages.push({
+            role: 'user',
+            content: userContent.length === 1 && imageBase64 ? userContent[0] : userContent
+        });
+        
+        let response;
+        if (CONFIG.apiProvider === 'openai') {
+            response = await fetch('https://api.openai.com/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${CONFIG.apiKey}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: CONFIG.openaiModel,
+                    messages: messages,
+                    max_tokens: 800,
+                    temperature: 0.7
+                })
+            });
         } else {
-            intro = `You're crushing **${kb.name}**! Quick review:\n\n`;
+            // Anthropic
+            response = await fetch('https://api.anthropic.com/v1/messages', {
+                method: 'POST',
+                headers: {
+                    'x-api-key': CONFIG.apiKey,
+                    'Content-Type': 'application/json',
+                    'anthropic-version': '2023-06-01'
+                },
+                body: JSON.stringify({
+                    model: CONFIG.anthropicModel,
+                    max_tokens: 800,
+                    system: SOCRATIC_PROMPT,
+                    messages: messages.filter(m => m.role !== 'system').map(m => ({
+                        role: m.role,
+                        content: Array.isArray(m.content) ? m.content : [{ type: 'text', text: m.content }]
+                    }))
+                })
+            });
         }
         
-        return intro + formatConcepts(kb.concepts) + '\n\nWhat specifically is confusing you?';
-    }
-
-    // Check for example request
-    if (lower.includes('example') || lower.includes('problem')) {
-        const questions = QUESTIONS[topic];
-        if (questions && questions.length > 0) {
-            const q = questions[Math.floor(Math.random() * questions.length)];
-            return `Here's an example:\n\n**${q.q}**\n\nTry solving it, then I'll show you the answer. (Type "answer" when ready)`;
+        const data = await response.json();
+        
+        if (CONFIG.apiProvider === 'openai') {
+            return data.choices[0].message.content;
+        } else {
+            return data.content[0].text;
         }
+        
+    } catch (err) {
+        console.error('AI Error:', err);
+        return "I'm having trouble connecting right now. Let me know if you'd like to try again, or work through this problem together by talking it out!";
     }
+}
 
-    // Check if asking for answer
-    if (lower.includes('answer')) {
-        return "Look back at the question I just gave you. Try it first — struggle is where learning happens. What did you get?";
+function getDemoResponse(text, imageBase64) {
+    // Demo mode responses - still Socratic, just rule-based
+    const lower = text.toLowerCase();
+    
+    if (imageBase64) {
+        return "I see you've uploaded a problem image! 👀 (In demo mode, I can't actually see it—but once you add an API key, I'll analyze the image and guide you through it using the Socratic method.)\n\n**To enable AI vision:** Add your OpenAI or Anthropic API key using the settings above.";
     }
-
-    // Default helpful response
-    return `I'm here to help with **${kb.name}**. You can ask me to:\n• **explain** the concepts\n• give you an **example** problem\n• clarify something specific\n\nWhat do you need?`;
+    
+    if (lower.includes('answer') || lower.includes('what is')) {
+        return "I won't give you the answer—that wouldn't help you learn! 😊\n\nInstead, let's break this down:\n\n1. **What type of problem is this?** (Linear equation, quadratic, etc.)\n2. **What information are you given?**\n3. **What are you trying to find?**\n\nTell me what you've tried so far, and I'll guide you from there.";
+    }
+    
+    if (state.currentTopic && KNOWLEDGE_BASE[state.currentTopic]) {
+        const topic = KNOWLEDGE_BASE[state.currentTopic];
+        return `Let's explore **${topic.name}** using the Socratic method.\n\n**Key concepts in this area:**\n${topic.concepts.map(c => `• ${c}`).join('\n')}\n\n**Try this:** Can you explain what you already know about ${topic.concepts[0].toLowerCase()}? Or upload a specific problem you're stuck on!`;
+    }
+    
+    return "I'm in **demo mode** right now! 🎯\n\nTo unlock full AI tutoring with image analysis:\n1. Get an API key from OpenAI (gpt-4o-mini) or Anthropic (Claude)\n2. Click the settings button above\n3. Paste your key\n\nThen I can:\n• Analyze photos of your homework\n• Ask you Socratic questions\n• Guide you to understanding without giving answers";
 }
 
 // ============= QUIZ FUNCTIONS =============
-function startQuiz(topic, weakMode = false) {
-    state.quizActive = true;
-    state.currentQuestion = 0;
-    state.quizScore = 0;
+const QUESTION_BANK = {
+    'linear-equations': [
+        { q: 'If 3x + 7 = 22, what is the value of x?', options: ['3', '4', '5', '6'], correct: 2, hint: 'Start by isolating the term with x. What do you need to subtract from both sides?' },
+        { q: 'What is the slope of the line y = -2x + 5?', options: ['-2', '2', '5', '-5'], correct: 0, hint: 'Remember slope-intercept form: y = mx + b. What does m represent?' }
+    ],
+    'systems': [
+        { q: 'Solve: x + y = 10 and x - y = 2. What is x?', options: ['4', '5', '6', '8'], correct: 2, hint: 'Try adding the two equations together. What happens to y?' }
+    ],
+    'quadratics': [
+        { q: 'Factor: x² - 5x + 6', options: ['(x-2)(x-3)', '(x+2)(x+3)', '(x-1)(x-6)', '(x+1)(x-6)'], correct: 0, hint: 'Find two numbers that multiply to 6 and add to -5.' }
+    ]
+    // Add more questions as needed
+};
+
+function startQuiz(mode, topicId = null) {
+    state.quiz.active = true;
+    state.quiz.current = 0;
+    state.quiz.score = 0;
     
-    if (weakMode) {
-        // Find weak topics
-        const weakTopics = Object.entries(topicStats)
+    let questions = [];
+    
+    if (mode === 'weak') {
+        // Get topics with low accuracy
+        const weakTopics = Object.entries(state.stats)
             .filter(([_, s]) => s.attempts > 0 && s.correct / s.attempts < 0.7)
             .map(([t, _]) => t);
         
         if (weakTopics.length === 0) {
-            alert('No weak areas found yet! Take some quizzes first.');
+            alert('No weak areas found! Take some quizzes first.');
             return;
         }
         
-        // Mix questions from weak topics
-        state.quizQuestions = [];
         weakTopics.forEach(t => {
-            if (QUESTIONS[t]) {
-                state.quizQuestions.push(...QUESTIONS[t].map(q => ({...q, topic: t})));
-            }
+            if (QUESTION_BANK[t]) questions.push(...QUESTION_BANK[t]);
         });
-        state.quizQuestions = state.quizQuestions.sort(() => Math.random() - 0.5).slice(0, 5);
-    } else if (topic && QUESTIONS[topic]) {
-        state.quizQuestions = [...QUESTIONS[topic]]
-            .sort(() => Math.random() - 0.5)
-            .slice(0, 5)
-            .map(q => ({...q, topic}));
+    } else if (mode === 'topic' && topicId && QUESTION_BANK[topicId]) {
+        questions = [...QUESTION_BANK[topicId]];
     } else {
-        // Random mix
-        const allQuestions = [];
-        Object.entries(QUESTIONS).forEach(([t, qs]) => {
-            allQuestions.push(...qs.map(q => ({...q, topic: t})));
-        });
-        state.quizQuestions = allQuestions.sort(() => Math.random() - 0.5).slice(0, 5);
+        // Mixed - get from all available topics
+        Object.values(QUESTION_BANK).forEach(qs => questions.push(...qs));
     }
     
-    document.querySelector('.quiz-setup').classList.add('hidden');
-    document.getElementById('quiz-area').classList.remove('hidden');
+    if (questions.length === 0) {
+        alert('No questions available for this selection yet. Try another topic!');
+        return;
+    }
+    
+    // Shuffle and take 5
+    state.quiz.questions = questions.sort(() => Math.random() - 0.5).slice(0, 5);
+    
+    // Show quiz interface
+    document.getElementById('quiz-setup').classList.add('hidden');
+    document.getElementById('quiz-interface').classList.remove('hidden');
     document.getElementById('quiz-results').classList.add('hidden');
     
     showQuestion();
 }
 
 function showQuestion() {
-    const q = state.quizQuestions[state.currentQuestion];
-    document.getElementById('question-counter').textContent = 
-        `Question ${state.currentQuestion + 1} of ${state.quizQuestions.length}`;
-    document.getElementById('progress-fill').style.width = 
-        `${((state.currentQuestion) / state.quizQuestions.length) * 100}%`;
-    
+    const q = state.quiz.questions[state.quiz.current];
     const container = document.getElementById('question-container');
+    
+    document.getElementById('question-counter').textContent = 
+        `Question ${state.quiz.current + 1} of ${state.quiz.questions.length}`;
+    document.getElementById('progress-bar').style.width = 
+        `${(state.quiz.current / state.quiz.questions.length) * 100}%`;
+    
     container.innerHTML = `
-        <div class="question-text">${q.q}</div>
-        <div class="answer-options">
+        <div class="text-lg font-medium text-white mb-4">${q.q}</div>
+        <div class="space-y-2">
             ${q.options.map((opt, i) => `
-                <button class="answer-btn" data-index="${i}">${opt}</button>
+                <button onclick="submitAnswer(${i})" 
+                    class="w-full text-left bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg px-4 py-3 transition-colors answer-btn"
+                    data-index="${i}"
+                >
+                    <span class="font-medium text-blue-400 mr-2">${String.fromCharCode(65 + i)}.</span>
+                    ${opt}
+                </button>
             `).join('')}
         </div>
     `;
     
-    document.getElementById('answer-feedback').classList.add('hidden');
-    
-    // Add click handlers
-    container.querySelectorAll('.answer-btn').forEach(btn => {
-        btn.addEventListener('click', () => handleAnswer(parseInt(btn.dataset.index)));
-    });
+    document.getElementById('quiz-feedback').classList.add('hidden');
 }
 
-function handleAnswer(selectedIndex) {
-    const q = state.quizQuestions[state.currentQuestion];
-    const correct = selectedIndex === q.correct;
+function submitAnswer(selectedIndex) {
+    const q = state.quiz.questions[state.quiz.current];
+    const isCorrect = selectedIndex === q.correct;
     
     // Update stats
-    const topic = q.topic;
-    topicStats[topic].attempts++;
-    topicStats[topic].lastAttempt = new Date().toISOString();
-    if (correct) {
-        topicStats[topic].correct++;
-        state.quizScore++;
+    const topic = state.currentTopic || 'linear-equations';
+    state.stats[topic].attempts++;
+    if (isCorrect) {
+        state.stats[topic].correct++;
+        state.quiz.score++;
     } else {
-        topicStats[topic].wrong++;
+        state.stats[topic].wrong++;
     }
-    saveMemory(topicStats);
-    updateOverallAccuracy();
+    saveStats();
     
-    // Show feedback
-    const buttons = document.querySelectorAll('.answer-btn');
-    buttons.forEach((btn, i) => {
+    // Show visual feedback
+    document.querySelectorAll('.answer-btn').forEach((btn, i) => {
         btn.disabled = true;
         if (i === q.correct) {
-            btn.classList.add('correct');
-        } else if (i === selectedIndex && !correct) {
-            btn.classList.add('selected-wrong');
+            btn.classList.add('bg-green-900', 'border-green-700');
+        } else if (i === selectedIndex && !isCorrect) {
+            btn.classList.add('bg-red-900', 'border-red-700');
         }
     });
     
-    const feedback = document.getElementById('answer-feedback');
-    feedback.classList.remove('hidden', 'correct', 'wrong');
-    feedback.classList.add(correct ? 'correct' : 'wrong');
+    // Show feedback
+    const feedback = document.getElementById('quiz-feedback');
+    feedback.classList.remove('hidden');
     feedback.innerHTML = `
-        <strong>${correct ? '✅ Correct!' : '❌ Not quite'}</strong><br>
-        ${q.explanation}<br><br>
-        <button class="next-btn" onclick="nextQuestion()">Next →</button>
+        <div class="${isCorrect ? 'text-green-400' : 'text-red-400'} font-medium mb-2">
+            ${isCorrect ? '✅ Correct!' : '❌ Not quite'}
+        </div>
+        <div class="text-slate-300 text-sm mb-3">${q.hint}</div>
+        <button onclick="nextQuestion()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            ${state.quiz.current < state.quiz.questions.length - 1 ? 'Next Question →' : 'See Results'}
+        </button>
     `;
+    feedback.className = `mb-4 p-4 rounded-lg ${isCorrect ? 'bg-green-900/30 border border-green-700' : 'bg-red-900/30 border border-red-700'}`;
 }
 
 function nextQuestion() {
-    state.currentQuestion++;
-    if (state.currentQuestion >= state.quizQuestions.length) {
+    state.quiz.current++;
+    if (state.quiz.current >= state.quiz.questions.length) {
         showResults();
     } else {
         showQuestion();
@@ -440,56 +500,77 @@ function nextQuestion() {
 }
 
 function showResults() {
-    document.getElementById('quiz-area').classList.add('hidden');
+    document.getElementById('quiz-interface').classList.add('hidden');
     document.getElementById('quiz-results').classList.remove('hidden');
     
-    const pct = Math.round((state.quizScore / state.quizQuestions.length) * 100);
-    let message = '';
-    if (pct === 100) message = '🎯 Perfect! You crushed it!';
-    else if (pct >= 80) message = '💪 Solid work! Keep it up.';
-    else if (pct >= 60) message = '📈 Getting there. Review the misses.';
-    else message = '🔧 Needs work. Hit the weak areas.';
+    const pct = Math.round((state.quiz.score / state.quiz.questions.length) * 100);
     
-    document.getElementById('results-summary').innerHTML = `
-        <div style="font-size: 3rem; margin-bottom: 16px;">${pct >= 80 ? '🎉' : pct >= 60 ? '📊' : '💪'}</div>
-        <div style="font-size: 2rem; margin-bottom: 8px;">${state.quizScore} / ${state.quizQuestions.length}</div>
-        <div style="color: #888;">${pct}% correct</div>
-        <div style="margin-top: 16px;">${message}</div>
-    `;
+    document.getElementById('result-score').textContent = `${pct}%`;
+    document.getElementById('result-score').className = `text-4xl font-bold mb-4 ${pct >= 80 ? 'text-green-400' : pct >= 50 ? 'text-yellow-400' : 'text-red-400'}`;
     
-    updateStreak();
+    if (pct === 100) {
+        document.getElementById('result-emoji').textContent = '🏆';
+        document.getElementById('result-message').textContent = 'Perfect! You\'ve mastered these concepts.';
+    } else if (pct >= 80) {
+        document.getElementById('result-emoji').textContent = '🌟';
+        document.getElementById('result-message').textContent = 'Great work! Review the ones you missed.';
+    } else if (pct >= 50) {
+        document.getElementById('result-emoji').textContent = '💪';
+        document.getElementById('result-message').textContent = 'Keep practicing! Focus on the hints.';
+    } else {
+        document.getElementById('result-emoji').textContent = '📚';
+        document.getElementById('result-message').textContent = 'This topic needs more work. Try the Learn tab first!';
+    }
+    
+    updateHeaderStats();
 }
 
-// ============= PROGRESS TAB =============
+function resetQuiz() {
+    document.getElementById('quiz-setup').classList.remove('hidden');
+    document.getElementById('quiz-results').classList.add('hidden');
+    state.quiz.active = false;
+}
+
+// ============= PROGRESS FUNCTIONS =============
 function renderProgress() {
-    const started = Object.values(topicStats).filter(s => s.attempts > 0).length;
+    const started = Object.values(state.stats).filter(s => s.attempts > 0).length;
     const total = Object.keys(KNOWLEDGE_BASE).length;
-    document.getElementById('topics-started').textContent = `${started} / ${total}`;
     
-    const { totalCorrect, totalAttempts, acc } = updateOverallAccuracy();
-    document.getElementById('questions-right').textContent = totalCorrect;
-    document.getElementById('questions-wrong').textContent = totalAttempts - totalCorrect;
-    document.getElementById('avg-accuracy').textContent = `${acc}%`;
+    document.getElementById('stat-started').textContent = `${started}/${total}`;
     
-    // Render weakness chart
+    let totalCorrect = 0, totalWrong = 0;
+    Object.values(state.stats).forEach(s => {
+        totalCorrect += s.correct;
+        totalWrong += s.wrong;
+    });
+    
+    const accuracy = totalCorrect + totalWrong > 0 
+        ? Math.round((totalCorrect / (totalCorrect + totalWrong)) * 100) 
+        : 0;
+    
+    document.getElementById('stat-correct').textContent = totalCorrect;
+    document.getElementById('stat-wrong').textContent = totalWrong;
+    document.getElementById('stat-accuracy').textContent = `${accuracy}%`;
+    
+    // Weakness chart
     const chart = document.getElementById('weakness-chart');
-    const sortedTopics = Object.entries(topicStats)
+    const sorted = Object.entries(state.stats)
         .filter(([_, s]) => s.attempts > 0)
         .sort((a, b) => (a[1].correct/a[1].attempts) - (b[1].correct/b[1].attempts));
     
-    if (sortedTopics.length === 0) {
-        chart.innerHTML = '<p style="color: #888; text-align: center;">Take some quizzes to see your progress!</p>';
+    if (sorted.length === 0) {
+        chart.innerHTML = '<p class="text-slate-500 text-sm text-center py-8">Take some quizzes to see your progress!</p>';
     } else {
-        chart.innerHTML = sortedTopics.map(([topic, stats]) => {
-            const accuracy = Math.round((stats.correct / stats.attempts) * 100);
-            const fillClass = accuracy >= 80 ? 'good' : accuracy >= 50 ? 'okay' : 'bad';
+        chart.innerHTML = sorted.map(([topic, stats]) => {
+            const acc = Math.round((stats.correct / stats.attempts) * 100);
+            const color = acc >= 80 ? 'bg-green-500' : acc >= 50 ? 'bg-yellow-500' : 'bg-red-500';
             return `
-                <div class="topic-stat">
-                    <span>${KNOWLEDGE_BASE[topic].name}</span>
-                    <div class="topic-bar">
-                        <div class="topic-bar-fill ${fillClass}" style="width: ${accuracy}%"></div>
+                <div class="flex items-center gap-3">
+                    <span class="text-sm w-32 truncate">${KNOWLEDGE_BASE[topic]?.name || topic}</span>
+                    <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div class="h-full ${color} rounded-full" style="width: ${acc}%"></div>
                     </div>
-                    <span class="topic-accuracy">${accuracy}%</span>
+                    <span class="text-sm text-slate-400 w-10 text-right">${acc}%</span>
                 </div>
             `;
         }).join('');
@@ -497,98 +578,89 @@ function renderProgress() {
     
     // Recommendations
     const recs = document.getElementById('recommendations');
-    const weakTopics = sortedTopics.slice(0, 3).filter(([_, s]) => s.attempts > 0 && s.correct/s.attempts < 0.7);
+    const weak = sorted.slice(0, 2).filter(([_, s]) => s.attempts > 0 && s.correct/s.attempts < 0.7);
     
-    if (weakTopics.length === 0) {
-        recs.innerHTML = '<p style="color: #888;">Keep going! You\'re doing well across all topics.</p>';
+    if (weak.length === 0) {
+        recs.innerHTML = '<p class="text-slate-500 text-sm">You\'re doing great! Keep practicing to maintain your skills.</p>';
     } else {
-        recs.innerHTML = weakTopics.map(([topic, _]) => `
-            <div class="recommendation-item">
-                <strong>${KNOWLEDGE_BASE[topic].name}</strong> — Focus here. Your accuracy is low and this shows up often on the SAT.
+        recs.innerHTML = weak.map(([topic, _]) => `
+            <div class="bg-slate-800 border-l-4 border-blue-500 p-3 rounded-r-lg mb-2">
+                <strong class="text-white">${KNOWLEDGE_BASE[topic]?.name}</strong>
+                <p class="text-sm text-slate-400 mt-1">Focus area - your accuracy is below 70% on this topic.</p>
             </div>
         `).join('');
     }
 }
 
-// ============= EVENT LISTENERS =============
-document.addEventListener('DOMContentLoaded', () => {
-    // Tab switching
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-            btn.classList.add('active');
-            document.getElementById(`${btn.dataset.tab}-tab`).classList.add('active');
-            
-            if (btn.dataset.tab === 'progress') {
-                renderProgress();
-            }
-        });
+// ============= UTILITIES =============
+function getAccuracy(topic) {
+    const s = state.stats[topic];
+    if (!s || s.attempts === 0) return null;
+    return Math.round((s.correct / s.attempts) * 100);
+}
+
+function saveStats() {
+    localStorage.setItem('satTutor_stats', JSON.stringify(state.stats));
+}
+
+function updateHeaderStats() {
+    let totalCorrect = 0, totalWrong = 0;
+    Object.values(state.stats).forEach(s => {
+        totalCorrect += s.correct;
+        totalWrong += s.wrong;
     });
+    const acc = totalCorrect + totalWrong > 0 
+        ? Math.round((totalCorrect / (totalCorrect + totalWrong)) * 100) 
+        : 0;
     
-    // Topic selection
-    const topicSelect = document.getElementById('topic-select');
-    topicSelect.addEventListener('change', (e) => {
-        state.currentTopic = e.target.value;
-        const badge = document.getElementById('difficulty-badge');
-        
-        if (!state.currentTopic) {
-            badge.textContent = 'Select a topic';
-            badge.className = 'difficulty-badge';
-            return;
-        }
-        
-        const difficulty = getDifficultyLevel(state.currentTopic);
-        const kb = KNOWLEDGE_BASE[state.currentTopic];
-        
-        if (difficulty === 'new') {
-            badge.textContent = `📘 ${kb.name} — New topic`;
-            badge.className = 'difficulty-badge';
-        } else {
-            const acc = getAccuracy(state.currentTopic);
-            const diffLabel = difficulty === 'easy' ? 'Easy' : difficulty === 'medium' ? 'Medium' : 'Hard';
-            badge.textContent = `📊 ${kb.name} — ${acc}% accuracy (${diffLabel})`;
-            badge.className = `difficulty-badge ${difficulty}`;
-        }
-        
-        addMessage(`Switched to **${kb.name}**. Ask me anything about this topic!`, false);
-        updateStreak();
-    });
+    document.getElementById('accuracy-display').textContent = `${acc}% accuracy`;
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function formatMessage(text) {
+    // Simple markdown-style formatting
+    return text
+        .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white">$1</strong>')
+        .replace(/\n/g, '<br>');
+}
+
+// ============= API KEY MODAL =============
+function saveApiKey() {
+    const provider = document.getElementById('api-provider').value;
+    const key = document.getElementById('api-key-input').value.trim();
     
-    // Chat
-    const sendBtn = document.getElementById('send-btn');
-    const userInput = document.getElementById('user-input');
-    
-    function handleSend() {
-        const text = userInput.value.trim();
-        if (!text) return;
-        
-        addMessage(text, true);
-        userInput.value = '';
-        
-        setTimeout(() => {
-            const response = getTutorResponse(text, state.currentTopic);
-            addMessage(response.replace(/\n/g, '<br>'), false);
-        }, 300);
+    if (!key) {
+        alert('Please enter an API key');
+        return;
     }
     
-    sendBtn.addEventListener('click', handleSend);
-    userInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') handleSend();
-    });
+    CONFIG.apiProvider = provider;
+    CONFIG.apiKey = key;
+    CONFIG.demoMode = false;
     
-    // Quiz
-    document.getElementById('weak-areas-btn').addEventListener('click', () => startQuiz(null, true));
-    document.getElementById('random-quiz-btn').addEventListener('click', () => startQuiz());
-    document.getElementById('quiz-topic').addEventListener('change', (e) => {
-        if (e.target.value) startQuiz(e.target.value);
-    });
-    document.getElementById('new-quiz-btn').addEventListener('click', () => {
-        document.querySelector('.quiz-setup').classList.remove('hidden');
-        document.getElementById('quiz-results').classList.add('hidden');
-    });
+    localStorage.setItem('satTutor_apiProvider', provider);
+    localStorage.setItem('satTutor_apiKey', key);
     
-    // Init
-    updateStreak();
-    updateOverallAccuracy();
+    document.getElementById('api-modal').classList.add('hidden');
+    addMessage('tutor', '✅ API key saved! I\'m now powered by AI. Upload a problem photo or ask me anything—but remember, I\'ll guide you to the answer, not give it to you!');
+}
+
+function useDemoMode() {
+    document.getElementById('api-modal').classList.add('hidden');
+    addMessage('tutor', 'Running in **demo mode**. Add an API key anytime to enable AI tutoring with image analysis!');
+}
+
+// ============= INIT =============
+document.addEventListener('DOMContentLoaded', () => {
+    // Check if API key exists
+    if (!CONFIG.demoMode) {
+        document.getElementById('api-modal').classList.add('hidden');
+    }
+    
+    updateHeaderStats();
 });
